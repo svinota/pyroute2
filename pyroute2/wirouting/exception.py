@@ -7,6 +7,7 @@ from typing import Dict, Type
 
 from pyroute2.netlink.exceptions import NetlinkError
 from pyroute2.netlink.rtnl import (
+    RTM_DELRULE,
     RTM_GETLINK,
     RTM_NEWLINK,
     RTM_NEWLINKPROP,
@@ -30,6 +31,10 @@ class InterfaceLevel3(NetlinkError):
     """Interface is level3 (ip) and not layer 2"""
 
 
+class RuleDoesNotExist(NetlinkError):
+    """Requested rule does not exist"""
+
+
 exception_map: Dict[int, Dict[int, Type[Exception]]] = {
     RTM_NEWLINK: {
         errno.EEXIST: InterfaceExists,
@@ -41,6 +46,7 @@ exception_map: Dict[int, Dict[int, Type[Exception]]] = {
         errno.EEXIST: InterfaceExists,
         errno.ENODEV: InterfaceDoesNotExist,
     },
+    RTM_DELRULE: {errno.ENOENT: RuleDoesNotExist},
 }
 
 
