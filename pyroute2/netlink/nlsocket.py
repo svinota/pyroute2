@@ -111,6 +111,7 @@ from pyroute2.netlink import (
     NLM_F_REPLACE,
     NLM_F_REQUEST,
     NLM_F_ROOT,
+    NLMSG_ERROR,
     SOL_NETLINK,
 )
 from pyroute2.netlink.core import (
@@ -387,7 +388,18 @@ class AsyncNetlinkSocket(AsyncCoreSocket):
 
     def enqueue(self, data, addr):
         # calculate msg_seq
-        tag = struct.unpack_from('I', data, 8)[0]
+        length, msg_type, _, tag = struct.unpack_from('IHHI', data)
+        if (
+            tag != 0
+            and tag not in self.msg_queue.queues
+            and msg_type == NLMSG_ERROR
+            and length == len(data) >= 20
+            and struct.unpack_from('i', data, 16)[0] == 0
+        ):
+            # a late ACK for a request that is already finished,
+            # nobody is waiting for it, so don't let it pile up
+            # in the default queue
+            return
         return self.msg_queue.put_nowait(tag, data)
 
     def compile(self):
