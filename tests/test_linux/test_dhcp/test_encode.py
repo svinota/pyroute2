@@ -44,4 +44,18 @@ def test_encode_decode_options(option_name: str, option_value: Any):
     )
 
 
+def test_decode_sname_file_strips_trailing_nul():
+    data = bytearray(
+        dhcp4msg({'options': {'message_type': dhcp.MessageType.OFFER}})
+        .encode()
+        .buf
+    )
+    # sname is 64 bytes at offset 44, file is 128 bytes at offset 108
+    data[44:48] = b'tftp'
+    data[108:118] = b'pxelinux.0'
+    decoded_msg = dhcp4msg(buf=bytes(data)).decode()
+    assert decoded_msg['sname'] == 'tftp'
+    assert decoded_msg['file'] == 'pxelinux.0'
+
+
 # TODO: test invalid client id
