@@ -2206,27 +2206,26 @@ class nlmsg_atoms(object):
 
         family = AF_MPLS
 
-    class l2addr(nla_base):
+    class l2addr(nla_base_string):
         '''
         Decode MAC address.
+
+        The kernel sends dev->addr_len bytes, which is not always 6:
+        4 for ipip/gre/sit, 16 for ip6gre, 20 for IPoIB.
         '''
 
         __slots__ = ()
         sql_type = 'TEXT'
 
-        fields = [('value', '=6s')]
-
         def encode(self):
             self['value'] = struct.pack(
                 'BBBBBB', *[int(i, 16) for i in self.value.split(':')]
             )
-            nla_base.encode(self)
+            nla_base_string.encode(self)
 
         def decode(self):
-            nla_base.decode(self)
-            self.value = ':'.join(
-                '%02x' % (i) for i in struct.unpack('BBBBBB', self['value'])
-            )
+            nla_base_string.decode(self)
+            self.value = hexdump(self['value'])
 
     class lladdr(nla_base_string):
         '''
