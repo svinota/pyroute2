@@ -211,7 +211,7 @@ class msg(dict):
             if len(value) == 1:
                 value = value[0]
                 if isinstance(value, bytes) and sfmt[-1] == 's':
-                    value = value.lstrip(b'\x00')
+                    value = value.rstrip(b'\x00')
                     try:
                         value = value.decode('utf-8')
                     except UnicodeDecodeError:

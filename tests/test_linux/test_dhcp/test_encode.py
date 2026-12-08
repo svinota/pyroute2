@@ -44,4 +44,18 @@ def test_encode_decode_options(option_name: str, option_value: Any):
     )
 
 
+def test_decode_sname_file_strips_trailing_nul():
+    msg = dhcp4msg(
+        {
+            'options': {'message_type': dhcp.MessageType.OFFER},
+            'sname': b'tftp\0\0\0',
+            'file': b'pxelinux.0',
+        }
+    )
+    data = msg.encode().buf
+    decoded_msg = dhcp4msg(buf=data).decode()
+    assert decoded_msg['sname'] == 'tftp'
+    assert decoded_msg['file'] == 'pxelinux.0'
+
+
 # TODO: test invalid client id
