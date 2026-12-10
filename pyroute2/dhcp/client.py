@@ -429,7 +429,14 @@ class AsyncDHCPClient:
                         LOG.error('Could not recv, network is down')
                         return
                     raise
-                await self._process_msg(received_msg)
+                try:
+                    await self._process_msg(received_msg)
+                except Exception:
+                    # a single bad message must not stop the client
+                    LOG.exception(
+                        'Error processing a message from %s, ignoring',
+                        received_msg.eth_src,
+                    )
 
             elif wait_for_received_msg in pending:
                 wait_for_received_msg.cancel()
@@ -504,7 +511,7 @@ class AsyncDHCPClient:
         # If we get a NAK when rebooting, renewing, or rebinding,
         # that means we have an active lease which is not valid anymore.
         # In these cases, we have to run the UNBOUND trigger
-        if msg.xid.request_state != fsm.State.REQUESTING:
+        if self.lease and msg.xid.request_state != fsm.State.REQUESTING:
             await self._run_hooks(trigger=Trigger.UNBOUND)
         await self.reset()
 

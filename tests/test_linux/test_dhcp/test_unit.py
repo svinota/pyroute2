@@ -568,3 +568,90 @@ async def test_ack_without_server_id(
         assert cli.lease is None
         assert not cli._receiver_task.done()
         assert not cli._sender_task.done()
+
+
+async def test_offer_with_max_xid(
+    client_config: ClientConfig,
+    monkeypatch: pytest.MonkeyPatch,
+    set_fixed_xid: Callable[[int], None],
+):
+    '''A message with xid 0xFFFFFFFF is discarded as any other xid.'''
+    offer, ack, _ = PcapFile(
+        Path(__file__).parent.joinpath(
+            'captures', 'test_unit', 'test_get_and_renew_lease.pcap'
+        )
+    )
+    bad_offer = offer[:46] + b'\xff\xff\xff\xff' + offer[50:]
+    server = MockDHCPServerFixture(responses=[bad_offer])
+    monkeypatch.setattr(
+        'pyroute2.dhcp.dhcp4socket.AsyncDHCP4Socket.loop', server
+    )
+    set_fixed_xid(0x12345670)
+    async with AsyncDHCPClient(client_config) as cli:
+        await cli.bootstrap()
+        await asyncio.sleep(0.2)
+        assert cli.state == State.SELECTING
+        assert not cli._receiver_task.done()
+        assert not cli._sender_task.done()
+
+
+async def test_nak_with_wrong_state_while_requesting(
+    client_config: ClientConfig,
+    monkeypatch: pytest.MonkeyPatch,
+    set_fixed_xid: Callable[[int], None],
+):
+    '''A NAK claiming a renewing state while requesting resets the client.'''
+    offer, ack, _ = PcapFile(
+        Path(__file__).parent.joinpath(
+            'captures', 'test_unit', 'test_get_and_renew_lease.pcap'
+        )
+    )
+    # turn the ACK into a NAK whose xid state nibble is RENEWING
+    assert ack[282:285] == b'\x35\x01\x05'
+    nak = bytearray(ack)
+    nak[284] = dhcp.MessageType.NAK
+    nak[49] = (nak[49] & 0xF0) | State.RENEWING
+    server = MockDHCPServerFixture(responses=[offer, bytes(nak)])
+    monkeypatch.setattr(
+        'pyroute2.dhcp.dhcp4socket.AsyncDHCP4Socket.loop', server
+    )
+    set_fixed_xid(0x12345670)
+    async with AsyncDHCPClient(client_config) as cli:
+        await cli.bootstrap()
+        await cli.wait_for_state(State.REQUESTING, timeout=1)
+        await cli.wait_for_state(State.SELECTING, timeout=1)
+        assert cli.lease is None
+        assert not cli._receiver_task.done()
+        assert not cli._sender_task.done()
+
+
+async def test_handler_error_does_not_stop_client(
+    client_config: ClientConfig,
+    monkeypatch: pytest.MonkeyPatch,
+    set_fixed_xid: Callable[[int], None],
+    caplog: pytest.LogCaptureFixture,
+):
+    '''An error in a message handler is logged, the client keeps running.'''
+
+    async def broken_handler(self, msg):
+        raise RuntimeError('boom')
+
+    offer = PcapFile(
+        Path(__file__).parent.joinpath(
+            'captures', 'test_unit', 'test_get_and_renew_lease.pcap'
+        )
+    )[0]
+    server = MockDHCPServerFixture(responses=[offer])
+    monkeypatch.setattr(
+        'pyroute2.dhcp.dhcp4socket.AsyncDHCP4Socket.loop', server
+    )
+    monkeypatch.setattr(AsyncDHCPClient, 'offer_received', broken_handler)
+    caplog.set_level('ERROR', logger='pyroute2.dhcp.client')
+    set_fixed_xid(0x12345670)
+    async with AsyncDHCPClient(client_config) as cli:
+        await cli.bootstrap()
+        await asyncio.sleep(0.2)
+        assert cli.state == State.SELECTING
+        assert not cli._receiver_task.done()
+        assert not cli._sender_task.done()
+    assert caplog.messages[0].startswith('Error processing a message from')
