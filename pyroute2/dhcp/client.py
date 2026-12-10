@@ -471,6 +471,11 @@ class AsyncDHCPClient:
             LOG.warning('Server did not define a lease time, ignoring ACK.')
             return
 
+        if 'server_id' not in msg.dhcp['options']:
+            # mandatory in ACKs (RFC 2131 table 3), needed to renew & release
+            LOG.warning('Server did not send its identifier, ignoring ACK.')
+            return
+
         self.lease = self.config.lease_type(
             ack=msg.dhcp,
             interface=self.config.interface,
@@ -511,6 +516,10 @@ class AsyncDHCPClient:
         '''
         # FIXME: we should probably validate the offer some more,
         # like checking if the offered options are satisfying
+        if 'server_id' not in msg.dhcp['options']:
+            # mandatory in OFFERs, the REQUEST must include it
+            LOG.warning('Server did not send its identifier, ignoring OFFER.')
+            return
         await self.transition(
             to=fsm.State.REQUESTING,
             send=messages.request_for_offer(
@@ -634,6 +643,11 @@ class AsyncDHCPClient:
         appropriate async handler (`self.<msg type>_received`)
         is then called if it exists.
         '''
+        if 'message_type' not in msg.dhcp['options']:
+            # BOOTP replies and packets whose message type option could
+            # not be decoded carry no DHCP message type
+            LOG.debug('Received a message without DHCP type, discarding')
+            return
         msg_type = dhcp.MessageType(msg.dhcp['options']['message_type'])
         LOG.info('Received %s', msg)
         # It is normal to receive DHCP messages with an unexpected xid.

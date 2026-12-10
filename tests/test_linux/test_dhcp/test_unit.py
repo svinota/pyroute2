@@ -1,10 +1,12 @@
 import asyncio
 from logging import getLogger
+from pathlib import Path
 from typing import Callable
 
 import pytest
 from fixtures.dhcp_servers.mock import MockDHCPServerFixture
 from fixtures.interfaces import VethPair
+from fixtures.pcap_files import PcapFile
 
 from pyroute2.dhcp.client import (
     AsyncDHCPClient,
@@ -493,3 +495,76 @@ async def test_truncated_packet(
         assert not cli._sender_task.done()
     assert len(caplog.messages) == 1
     assert caplog.messages[0].startswith(err_prefix)
+
+
+@pytest.mark.parametrize(
+    'options',
+    (
+        # BOOTP reply, no DHCP message type at all
+        b'',
+        # message type option with a value that is not a DHCP message type
+        b'\x35\x01\xc8',
+        # OFFER without server id
+        b'\x35\x01\x02',
+        # empty client id option, server id is not decoded
+        b'\x35\x01\x02\x3d\x00\x36\x04\xc0\xa8\x48\xee',
+    ),
+)
+async def test_malformed_options(
+    client_config: ClientConfig,
+    monkeypatch: pytest.MonkeyPatch,
+    set_fixed_xid: Callable[[int], None],
+    options: bytes,
+):
+    '''Test the client does not crash on packets with malformed options.
+
+    Any host on the link can send these, so the xid does not matter.
+    '''
+    ack = PcapFile(
+        Path(__file__).parent.joinpath(
+            'captures', 'test_unit', 'test_truncated_packet.pcap'
+        )
+    )[0]
+    # replace the options after the magic cookie
+    packet = ack[:282] + options + b'\xff'
+    server = MockDHCPServerFixture(responses=[packet])
+    monkeypatch.setattr(
+        'pyroute2.dhcp.dhcp4socket.AsyncDHCP4Socket.loop', server
+    )
+    set_fixed_xid(0x8057FB00)
+    async with AsyncDHCPClient(client_config) as cli:
+        await cli.bootstrap()
+        await asyncio.sleep(0.2)
+        # check nothing crashed
+        assert cli.state == State.SELECTING
+        assert not cli._receiver_task.done()
+        assert not cli._sender_task.done()
+
+
+async def test_ack_without_server_id(
+    client_config: ClientConfig,
+    monkeypatch: pytest.MonkeyPatch,
+    set_fixed_xid: Callable[[int], None],
+):
+    '''An ACK without server id is ignored, the client keeps running.'''
+    offer, ack, _ = PcapFile(
+        Path(__file__).parent.joinpath(
+            'captures', 'test_unit', 'test_get_and_renew_lease.pcap'
+        )
+    )
+    # replace the server id option (54, len 4) with padding
+    assert ack[285:291] == b'\x36\x04\xc0\xa8\xba\x01'
+    ack = ack[:285] + b'\x00' * 6 + ack[291:]
+    server = MockDHCPServerFixture(responses=[offer, ack])
+    monkeypatch.setattr(
+        'pyroute2.dhcp.dhcp4socket.AsyncDHCP4Socket.loop', server
+    )
+    set_fixed_xid(0x12345670)
+    async with AsyncDHCPClient(client_config) as cli:
+        await cli.bootstrap()
+        await cli.wait_for_state(State.REQUESTING, timeout=1)
+        await asyncio.sleep(0.2)
+        assert cli.state == State.REQUESTING
+        assert cli.lease is None
+        assert not cli._receiver_task.done()
+        assert not cli._sender_task.done()
