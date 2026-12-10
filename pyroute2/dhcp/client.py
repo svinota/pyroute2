@@ -429,7 +429,14 @@ class AsyncDHCPClient:
                         LOG.error('Could not recv, network is down')
                         return
                     raise
-                await self._process_msg(received_msg)
+                try:
+                    await self._process_msg(received_msg)
+                except Exception:
+                    # a single bad message must not stop the client
+                    LOG.exception(
+                        'Error processing a message from %s, ignoring',
+                        received_msg.eth_src,
+                    )
 
             elif wait_for_received_msg in pending:
                 wait_for_received_msg.cancel()
@@ -471,6 +478,11 @@ class AsyncDHCPClient:
             LOG.warning('Server did not define a lease time, ignoring ACK.')
             return
 
+        if 'server_id' not in msg.dhcp['options']:
+            # mandatory in ACKs (RFC 2131 table 3), needed to renew & release
+            LOG.warning('Server did not send its identifier, ignoring ACK.')
+            return
+
         self.lease = self.config.lease_type(
             ack=msg.dhcp,
             interface=self.config.interface,
@@ -499,7 +511,7 @@ class AsyncDHCPClient:
         # If we get a NAK when rebooting, renewing, or rebinding,
         # that means we have an active lease which is not valid anymore.
         # In these cases, we have to run the UNBOUND trigger
-        if msg.xid.request_state != fsm.State.REQUESTING:
+        if self.lease and msg.xid.request_state != fsm.State.REQUESTING:
             await self._run_hooks(trigger=Trigger.UNBOUND)
         await self.reset()
 
@@ -511,6 +523,10 @@ class AsyncDHCPClient:
         '''
         # FIXME: we should probably validate the offer some more,
         # like checking if the offered options are satisfying
+        if 'server_id' not in msg.dhcp['options']:
+            # mandatory in OFFERs, the REQUEST must include it
+            LOG.warning('Server did not send its identifier, ignoring OFFER.')
+            return
         await self.transition(
             to=fsm.State.REQUESTING,
             send=messages.request_for_offer(
@@ -634,6 +650,11 @@ class AsyncDHCPClient:
         appropriate async handler (`self.<msg type>_received`)
         is then called if it exists.
         '''
+        if 'message_type' not in msg.dhcp['options']:
+            # BOOTP replies and packets whose message type option could
+            # not be decoded carry no DHCP message type
+            LOG.debug('Received a message without DHCP type, discarding')
+            return
         msg_type = dhcp.MessageType(msg.dhcp['options']['message_type'])
         LOG.info('Received %s', msg)
         # It is normal to receive DHCP messages with an unexpected xid.

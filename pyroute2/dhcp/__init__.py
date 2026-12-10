@@ -132,6 +132,8 @@ def _decode_client_id(value: bytes) -> ClientId:
     If the type is 1, the key is decoded as a mac address,
     otherwise it's just the raw bytes.
     '''
+    if not value:
+        raise ValueError('Cannot decode an empty client id')
     type_ = value[0]
     key: Union[bytes, str] = value[1:]
 
