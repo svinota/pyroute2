@@ -45,6 +45,36 @@ class Plan9Exit(Exception):
     pass
 
 
+def rerror_exception(ename):
+    '''Build the exception to raise for an Rerror message.
+
+    The ename field comes from the peer, so it is untrusted: only
+    built-in exception classes are looked up by name, anything else
+    falls back to `Exception`. A plain text ename (as defined by
+    9p2000) is used as the exception message.
+    '''
+    try:
+        spec = json.loads(ename)
+    except (ValueError, RecursionError):
+        spec = None
+    if not isinstance(spec, dict):
+        return Exception(ename)
+    name = spec.get('class')
+    if name == 'Plan9Exit':
+        cls = Plan9Exit
+    else:
+        cls = getattr(builtins, name, None) if isinstance(name, str) else None
+        if not (isinstance(cls, type) and issubclass(cls, Exception)):
+            cls = Exception
+    argv = spec.get('argv')
+    if not argv or not isinstance(argv, list):
+        argv = [spec.get('str', ename)]
+    try:
+        return cls(*argv)
+    except Exception:
+        return Exception(*argv)
+
+
 def array(kind, header='H'):
     class CustomArray:
 
@@ -414,16 +444,7 @@ class Marshal9P(Marshal):
             parser = self.get_parser(key, 0, tag)
             msg = parser(data, offset, length)
             if key == Rerror:
-                spec = json.loads(msg['ename'])
-                if spec['class'] in dir(builtins):
-                    cls = getattr(builtins, spec['class'])
-                elif spec['class'] == 'Plan9Exit':
-                    cls = Plan9Exit
-                else:
-                    cls = Exception
-                if not spec.get('argv'):
-                    spec['argv'] = [spec['str']]
-                raise cls(*spec['argv'])
+                raise rerror_exception(msg['ename'])
             offset += length
             if msg is None:
                 continue
