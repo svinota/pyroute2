@@ -1,6 +1,12 @@
 Changelog
 =========
 
+* 0.9.8
+    ci: update tested Python versions
+    netlink: NLM_F_DUMP_INTR not raising exception <https://github.com/svinota/pyroute2/issues/1503>
+    netlink: drop late ACKs <https://github.com/svinota/pyroute2/pull/1508>
+    tcmsg: decode basic ipset ematch <https://github.com/svinota/pyroute2/pull/1505>
+    plan9 [sec]: fix RCE <https://github.com/svinota/pyroute2/pull/1512>
 * 0.9.7
     * ndb: basic support for XFRM interfaces <https://github.com/svinota/pyroute2/pull/1498>
     * ndb: basic support for object preload hooks <https://github.com/svinota/pyroute2/pull/1496>
