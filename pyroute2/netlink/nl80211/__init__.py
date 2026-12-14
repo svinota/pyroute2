@@ -702,6 +702,13 @@ class nl80211cmd(genlmsg):
                 ('NL80211_BAND_IFTYPE_ATTR_HE_CAP_MCS_SET', 'mcs_nss'),
                 ('NL80211_BAND_IFTYPE_ATTR_HE_CAP_PPE', 'array(uint8)'),
                 ('NL80211_BAND_IFTYPE_ATTR_HE_6GHZ_CAPA', 'he_6ghz_capa'),
+                ('NL80211_BAND_IFTYPE_ATTR_VENDOR_ELEMS', 'array(uint8)'),
+                ('NL80211_BAND_IFTYPE_ATTR_EHT_CAP_MAC', 'array(uint8)'),
+                ('NL80211_BAND_IFTYPE_ATTR_EHT_CAP_PHY', 'array(uint8)'),
+                ('NL80211_BAND_IFTYPE_ATTR_EHT_CAP_MCS_SET', 'array(uint8)'),
+                ('NL80211_BAND_IFTYPE_ATTR_EHT_CAP_PPE', 'array(uint8)'),
+                ('NL80211_BAND_IFTYPE_ATTR_UHR_CAP_MAC', 'array(uint8)'),
+                ('NL80211_BAND_IFTYPE_ATTR_UHR_CAP_PHY', 'array(uint8)'),
             )
 
         class mcs(nla):
