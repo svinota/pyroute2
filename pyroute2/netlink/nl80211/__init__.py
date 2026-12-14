@@ -437,7 +437,7 @@ class nl80211cmd(genlmsg):
         ('NL80211_ATTR_STA_CAPABILITY', 'uint16'),
         ('NL80211_ATTR_STA_EXT_CAPABILITY', 'hex'),
         ('NL80211_ATTR_PROTOCOL_FEATURES', 'hex'),
-        ('NL80211_ATTR_SPLIT_WIPHY_DUMP', 'hex'),
+        ('NL80211_ATTR_SPLIT_WIPHY_DUMP', 'flag'),
         ('NL80211_ATTR_DISABLE_VHT', 'hex'),
         ('NL80211_ATTR_VHT_CAPABILITY_MASK', 'array(uint8)'),
         ('NL80211_ATTR_MDID', 'hex'),
