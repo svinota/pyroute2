@@ -1,6 +1,8 @@
-"""ip-route part of WiRoute()
-"""
+"""ip-route part of WiRoute()"""
 
+import errno
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from functools import cached_property
 from ipaddress import (
     IPv4Address,
@@ -10,12 +12,58 @@ from ipaddress import (
     ip_address,
     ip_network,
 )
-from socket import AF_INET
+from socket import AF_INET, AF_INET6
 
 from pyroute2.iproute.linux import AsyncIPRoute
 from pyroute2.netlink.rt_files import RtProtosFile, RtScopesFile, RtTablesFile
 from pyroute2.netlink.rtnl import rt_type
-from pyroute2.wirouting.tools import Cacheable
+from pyroute2.wirouting.exception import RouteDoesNotExist
+from pyroute2.wirouting.tools import Cacheable, temp_object
+
+DEFAULT_DST = (None, "", "default", "0", "0.0.0.0", "0.0.0.0/0", "::", "::/0")
+RT_TABLE_MAIN = 254
+
+
+def route_family(params) -> int:
+    """Return the family used by route("add", **params)"""
+    if (family := params.get("family")) is not None:
+        return family
+    if (dst := params.get("dst")) in DEFAULT_DST:
+        return AF_INET6 if dst in ("::", "::/0") else AF_INET
+    network = ip_network(dst, strict=False)
+    return AF_INET6 if network.version == 6 else AF_INET
+
+
+def route_matches(params) -> dict:
+    """Build the dump matches that identify a route created from params
+
+    A route added without an explicit table lands in the main table, so
+    restrict the matches to it: without a table the kernel also returns
+    the default route of every other table.
+    """
+    matches = {
+        key: params[key]
+        for key in (
+            "family",
+            "table",
+            "priority",
+            "type",
+            "scope",
+            "proto",
+            "tos",
+        )
+        if key in params
+    }
+    matches["family"] = route_family(params)
+    matches.setdefault("table", RT_TABLE_MAIN)
+    if (dst := params.get("dst")) in DEFAULT_DST:
+        matches["dst_len"] = 0
+        return matches
+    network = ip_network(dst, strict=False)
+    matches["dst_len"] = network.prefixlen
+    if network.prefixlen:
+        matches["dst"] = str(network.network_address)
+    return matches
 
 
 class RouteView(Cacheable):
@@ -152,7 +200,38 @@ class WiRouteRoute(AsyncIPRoute):
         }
         async for nlmsg in await self.route("dump", **matches):
             route = RouteView(nlmsg)
-            route.update_link_nlmsg(link_index2nlmsg[route.oif])
+            if (link_nlmsg := link_index2nlmsg.get(route.oif)) is not None:
+                route.update_link_nlmsg(link_nlmsg)
+            yield route
+
+    async def get_route_view(self, **matches) -> RouteView:
+        """Return the first route found by dump_routes()
+
+        Raise RouteDoesNotExist if no route matches.
+        """
+        async for route in self.dump_routes(**matches):
+            return route
+        raise RouteDoesNotExist(errno.ESRCH, f"{matches}")
+
+    @asynccontextmanager
+    async def temp_route(
+        self, dst: str = "default", *, keep_on_error: bool = True, **kwargs
+    ) -> AsyncIterator[RouteView]:
+        """Create a route and delete it on exit.
+
+        Yield the route view. ``dst="default"`` is the default route of
+        the main table. If ``keep_on_error`` is True (default), the route
+        is not deleted when the block raises.
+        """
+        params = {"dst": dst, **kwargs}
+        params.setdefault("family", route_family(params))
+        async with temp_object(
+            create=lambda: self.route("add", **params),
+            fetch=lambda: self.get_route_view(**route_matches(params)),
+            delete=lambda route: self.route("del", route=route, **params),
+            gone=RouteDoesNotExist,
+            keep_on_error=keep_on_error,
+        ) as route:
             yield route
 
     async def get_ipv4_routes_for(self, dst: str):
@@ -161,3 +240,23 @@ class WiRouteRoute(AsyncIPRoute):
             link_nlmsg = (await self.link("get", index=route.oif))[0]
             route.update_link_nlmsg(link_nlmsg)
             yield route
+
+    async def route(self, *args, route: RouteView | None = None, **kwargs):
+        """Override route() method to allow RouteView objects
+
+        ``oif`` and ``iif`` accept a WiRouteLinkView, an interface name,
+        an ifinfmsg or a plain ifindex.
+        """
+        for key in ("oif", "iif"):
+            if (value := kwargs.get(key)) is not None:
+                kwargs[key] = await self.link_ref(value)
+        if route is not None:
+            kwargs.setdefault("family", route.family)
+            kwargs.setdefault("type", route.rt_type_name)
+            if (table := route.table) is not None:
+                kwargs.setdefault("table", table)
+            kwargs.setdefault(
+                "dst",
+                "default" if route.is_default_route() else str(route.dst),
+            )
+        return await super().route(*args, **kwargs)
