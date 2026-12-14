@@ -1,15 +1,14 @@
-"""ip-link part of WiRoute().
-
-"""
+"""ip-link part of WiRoute()."""
 
 import errno
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, AsyncIterator
+from contextlib import asynccontextmanager
 from functools import cached_property
 
 from pyroute2.iproute.linux import AsyncIPRoute
 from pyroute2.wirouting.exception import InterfaceDoesNotExist, InterfaceLevel3
 from pyroute2.wirouting.sysfs import InterfaceSysfs
-from pyroute2.wirouting.tools import Cacheable
+from pyroute2.wirouting.tools import Cacheable, temp_object
 
 
 class InterfaceMtu(int):
@@ -101,6 +100,50 @@ class WiRouteLink(AsyncIPRoute):
         async for ip_link in self.get_links_view(**matches):
             return ip_link
         raise InterfaceDoesNotExist(errno.ENODEV, f"{matches}")
+
+    async def link_ref(self, value):
+        """Return a link reference usable as a route selector
+
+        Accept a WiRouteLinkView, an interface name, an ifinfmsg or a
+        plain ifindex. Only a name needs a netlink lookup, to get the
+        ifinfmsg the requests layer turns into an ifindex.
+        """
+        if isinstance(value, WiRouteLinkView):
+            return value.nlmsg
+        if isinstance(value, str):
+            return (await self.get_link_view(ifname=value)).nlmsg
+        return value
+
+    async def link_name(self, value) -> str:
+        """Return the interface name of a link reference
+
+        Accept an interface name, a WiRouteLinkView, an ifinfmsg or a
+        plain ifindex. A name is returned as is, without any lookup.
+        """
+        if isinstance(value, str):
+            return value
+        ref = await self.link_ref(value)
+        if isinstance(ref, int):
+            return (await self.get_link_view(index=ref)).name
+        return ref.get_attr("IFLA_IFNAME")
+
+    @asynccontextmanager
+    async def temp_link(
+        self, ifname: str, *, keep_on_error: bool = True, **kwargs
+    ) -> AsyncIterator[WiRouteLinkView]:
+        """Create a link and delete it on exit.
+
+        Yield the link view. If ``keep_on_error`` is True (default), the
+        link is not deleted when the block raises.
+        """
+        async with temp_object(
+            create=lambda: self.link("add", ifname=ifname, **kwargs),
+            fetch=lambda: self.get_link_view(ifname=ifname),
+            delete=lambda link: self.link("del", link=link),
+            gone=InterfaceDoesNotExist,
+            keep_on_error=keep_on_error,
+        ) as link:
+            yield link
 
     async def link(self, *args, link: WiRouteLinkView | None = None, **kwargs):
         """Override link() method to allow WiRouteLinkView objects"""
