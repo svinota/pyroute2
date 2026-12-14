@@ -34,7 +34,7 @@ class Xid:
             int_value = random_xid_prefix()
         else:
             raise TypeError(f'{value!r} is not an xid')
-        assert int_value < 0xFFFFFFFF  # we have 32 bits
+        assert 0 <= int_value <= 0xFFFFFFFF  # we have 32 bits
         self._value = int_value
 
     @property
