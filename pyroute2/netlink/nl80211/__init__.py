@@ -634,6 +634,22 @@ class nl80211cmd(genlmsg):
                 ('NL80211_FREQUENCY_ATTR_4MHZ', 'flag'),
                 ('NL80211_FREQUENCY_ATTR_8MHZ', 'flag'),
                 ('NL80211_FREQUENCY_ATTR_16MHZ', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_NO_320MHZ', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_NO_EHT', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_PSD', 'int8'),
+                ('NL80211_FREQUENCY_ATTR_DFS_CONCURRENT', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_NO_6GHZ_VLP_CLIENT', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_NO_6GHZ_AFC_CLIENT', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_CAN_MONITOR', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_ALLOW_6GHZ_VLP_AP', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_ALLOW_20MHZ_ACTIVITY', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_NO_4MHZ', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_NO_8MHZ', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_NO_16MHZ', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_S1G_NO_PRIMARY', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_NO_UHR', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_CAC_START_TIME', 'uint64'),
+                ('NL80211_FREQUENCY_ATTR_PAD', 'hex'),
             )
 
         class iftype_data(nla):
