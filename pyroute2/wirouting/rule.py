@@ -2,7 +2,8 @@
 
 import errno
 import socket
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, AsyncIterator
+from contextlib import asynccontextmanager
 from functools import cached_property
 from ipaddress import IPv4Network, IPv6Network, ip_network
 
@@ -17,7 +18,7 @@ from pyroute2.netlink.rtnl.fibmsg import (
     FR_ACT_VALUES,
 )
 from pyroute2.wirouting.exception import RuleDoesNotExist
-from pyroute2.wirouting.tools import Cacheable
+from pyroute2.wirouting.tools import Cacheable, temp_object
 
 FIB_RULE_INVERT = 0x00000002
 UINT32_MAX = 0xFFFFFFFF
@@ -27,6 +28,17 @@ IP_PROTO_NAMES = {
     for name in dir(socket)
     if name.startswith("IPPROTO_")
 }
+
+
+def rule_family(params) -> int:
+    """Return the family used by rule("add", **params)"""
+    if (family := params.get("family")) is not None:
+        return family
+    for key in ("src", "dst"):
+        if (value := params.get(key)) is not None:
+            network = ip_network(value, strict=False)
+            return socket.AF_INET6 if network.version == 6 else socket.AF_INET
+    return socket.AF_INET
 
 
 class RuleView(Cacheable):
@@ -188,6 +200,52 @@ class RuleView(Cacheable):
             return None
         return RtProtosFile().get_rt_name(self.protocol)
 
+    @cached_property
+    def params(self) -> dict:
+        """Return the parameters accepted by rule("add", **params)
+
+        Only the fields that can be set when the rule is created are
+        returned, so the rule can be recreated as is, or with another
+        family, priority or table::
+
+            await wiroute.rule("add", **{**rule.params, "priority": 2000})
+
+        Read-only fields (protocol, flags of the kernel rules) are left
+        out.
+        """
+        params = {"family": self.family, "priority": self.priority}
+        if self.action == FR_ACT_TO_TBL:
+            if self.table:
+                params["table"] = self.table
+        else:
+            params["action"] = self.action_name
+        if self.is_inverted:
+            params["flags"] = FIB_RULE_INVERT
+        for key in (
+            "src",
+            "dst",
+            "tos",
+            "fwmark",
+            "fwmask",
+            "iifname",
+            "oifname",
+            "tun_id",
+            "uid_range",
+            "ip_proto",
+            "sport_range",
+            "dport_range",
+            "goto",
+            "suppress_prefixlen",
+            "suppress_ifgroup",
+        ):
+            if (value := getattr(self, key)) is not None:
+                params[key] = str(value) if key in ("src", "dst") else value
+        if self.l3mdev:
+            params["l3mdev"] = 1
+        if (realms := self.realms) is not None:
+            params["realms"] = (realms[0] << 16) | realms[1]
+        return params
+
     def __str__(self):
         s = f"{self.priority}:"
         if self.is_inverted:
@@ -282,8 +340,38 @@ class WiRouteRule(AsyncIPRoute):
             return rule
         raise RuleDoesNotExist(errno.ENOENT, f"{matches}")
 
+    @asynccontextmanager
+    async def temp_rule(
+        self, priority: int, *, keep_on_error: bool = True, **kwargs
+    ) -> AsyncIterator[RuleView]:
+        """Create a rule and delete it on exit.
+
+        Yield the rule view. Raise RuleExists if the kernel refuses the
+        rule because an identical one already exists; several rules may
+        share the same family and priority as long as they differ by at
+        least one selector, in which case the view yielded is the first
+        one found by get_rule_view(). If ``keep_on_error`` is True
+        (default), the rule is not deleted when the block raises.
+        """
+        family = rule_family(kwargs)
+        async with temp_object(
+            create=lambda: self.rule("add", priority=priority, **kwargs),
+            fetch=lambda: self.get_rule_view(family=family, priority=priority),
+            delete=lambda rule: self.rule("del", rule=rule, **kwargs),
+            gone=RuleDoesNotExist,
+            keep_on_error=keep_on_error,
+        ) as rule:
+            yield rule
+
     async def rule(self, *args, rule: RuleView | None = None, **kwargs):
-        """Override rule() method to allow RuleView objects"""
+        """Override rule() method to allow RuleView objects
+
+        ``iifname`` and ``oifname`` accept a WiRouteLinkView, an
+        interface name, an ifinfmsg or a plain ifindex.
+        """
+        for key in ("iifname", "oifname"):
+            if (value := kwargs.get(key)) is not None:
+                kwargs[key] = await self.link_name(value)
         if rule is not None:
             kwargs.setdefault("family", rule.family)
             kwargs.setdefault("priority", rule.priority)
