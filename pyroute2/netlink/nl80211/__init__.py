@@ -1214,6 +1214,16 @@ class nl80211cmd(genlmsg):
             ('NL80211_BSS_CHAN_WIDTH', 'uint32'),
             ('NL80211_BSS_BEACON_TSF', 'uint64'),
             ('NL80211_BSS_PRESP_DATA', 'hex'),
+            ('NL80211_BSS_LAST_SEEN_BOOTTIME', 'uint64'),
+            ('NL80211_BSS_PAD', 'hex'),
+            ('NL80211_BSS_PARENT_TSF', 'uint64'),
+            ('NL80211_BSS_PARENT_BSSID', 'l2addr'),
+            ('NL80211_BSS_CHAIN_SIGNAL', '*int8'),
+            ('NL80211_BSS_FREQUENCY_OFFSET', 'uint32'),
+            ('NL80211_BSS_MLO_LINK_ID', 'uint8'),
+            ('NL80211_BSS_MLD_ADDR', 'l2addr'),
+            ('NL80211_BSS_USE_FOR', 'uint32'),
+            ('NL80211_BSS_CANNOT_USE_REASONS', 'uint64'),
             ('NL80211_BSS_MAX', 'hex'),
         )
 
