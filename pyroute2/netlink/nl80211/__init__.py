@@ -669,6 +669,8 @@ class nl80211cmd(genlmsg):
                     ('NL80211_IFTYPE_P2P_DEVICE', 'flag'),
                     ('NL80211_IFTYPE_OCB', 'flag'),
                     ('NL80211_IFTYPE_NAN', 'flag'),
+                    ('NL80211_IFTYPE_NAN_DATA', 'flag'),
+                    ('NL80211_IFTYPE_PD', 'flag'),
                 )
 
             class mcs_nss(nla):
@@ -1504,6 +1506,8 @@ class nl80211cmd(genlmsg):
                     ('NL80211_IFTYPE_P2P_DEVICE', 'flag'),
                     ('NL80211_IFTYPE_OCB', 'flag'),
                     ('NL80211_IFTYPE_NAN', 'flag'),
+                    ('NL80211_IFTYPE_NAN_DATA', 'flag'),
+                    ('NL80211_IFTYPE_PD', 'flag'),
                 )
 
     class supported_commands(nla_base):
