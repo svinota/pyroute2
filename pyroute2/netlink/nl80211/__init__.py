@@ -1337,6 +1337,9 @@ class nl80211cmd(genlmsg):
                 ('NL80211_RATE_INFO_4_MHZ_WIDTH', 'flag'),
                 ('NL80211_RATE_INFO_8_MHZ_WIDTH', 'flag'),
                 ('NL80211_RATE_INFO_16_MHZ_WIDTH', 'flag'),
+                ('NL80211_RATE_INFO_UHR_MCS', 'uint8'),
+                ('NL80211_RATE_INFO_UHR_ELR', 'flag'),
+                ('NL80211_RATE_INFO_UHR_IM', 'flag'),
             )
 
         class bss_param(nla):
