@@ -783,6 +783,8 @@ class nl80211cmd(genlmsg):
             ('NL80211_BAND_ATTR_IFTYPE_DATA', '*iftype_data'),
             ('NL80211_BAND_ATTR_EDMG_CHANNELS', 'uint8'),
             ('NL80211_BAND_ATTR_EDMG_BW_CONFIG', 'uint8'),
+            ('NL80211_BAND_ATTR_S1G_MCS_NSS_SET', 'array(uint8)'),
+            ('NL80211_BAND_ATTR_S1G_CAPA', 'array(uint8)'),
         )
 
     class bss(nla):
