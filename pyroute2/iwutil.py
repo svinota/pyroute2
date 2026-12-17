@@ -146,6 +146,81 @@ from pyroute2.netlink.nl80211 import (
 
 log = logging.getLogger(__name__)
 
+WIPHY_ATTR = 'NL80211_ATTR_WIPHY'
+BANDS_ATTR = 'NL80211_ATTR_WIPHY_BANDS'
+FREQS_ATTR = 'NL80211_BAND_ATTR_FREQS'
+
+
+def _band_is_start(band):
+    '''
+    Does this band element hold the static part of the band?
+
+    The kernel sends the rates and the capability attributes once per band, in
+    the message that starts it; each following message carries one channel and
+    nothing else.
+    '''
+    return any(name != FREQS_ATTR for name, _ in band['attrs'])
+
+
+def _merge_part_bands(msg, bands):
+    '''
+    Append the bands of one part of a split dump to the merged message.
+    '''
+    merged = msg.get_attr(BANDS_ATTR)
+    if merged is None:
+        merged = []
+        msg['attrs'].append([BANDS_ATTR, merged])
+    for band in bands:
+        if not merged or _band_is_start(band):
+            new_band = type(band)()
+            new_band['attrs'] = list(band['attrs'])
+            if FREQS_ATTR not in {name for name, _ in new_band['attrs']}:
+                new_band['attrs'].append([FREQS_ATTR, []])
+            merged.append(new_band)
+            continue
+        for name, value in merged[-1]['attrs']:
+            if name == FREQS_ATTR:
+                value.extend(band.get_attr(FREQS_ATTR) or [])
+
+
+def merge_wiphy_parts(parts):
+    '''
+    Rebuild one message per phy from a split wiphy dump.
+
+    With NL80211_ATTR_SPLIT_WIPHY_DUMP the kernel spreads every phy over many
+    messages: one that starts each band, with the rates and the capabilities,
+    then one message per channel. Merge them back, so that a caller sees the
+    same shape as with a non-split dump, plus the attributes the kernel only
+    sends on request.
+
+    Returns a list of nl80211cmd, in the order of the dump.
+    '''
+    merged = {}
+    for part in parts:
+        index = part.get_attr(WIPHY_ATTR)
+        msg = merged.get(index)
+        if msg is None:
+            msg = nl80211cmd()
+            msg['cmd'] = part['cmd']
+            msg['attrs'] = []
+            merged[index] = msg
+        known = {name for name, _ in msg['attrs']}
+        for name, value in part['attrs']:
+            if name == BANDS_ATTR:
+                _merge_part_bands(msg, value)
+            elif name not in known:
+                msg['attrs'].append([name, value])
+    return list(merged.values())
+
+
+async def _merged_wiphy(dump):
+    '''
+    Merge the parts of a split wiphy dump as the caller iterates over them.
+    '''
+    parts = [part async for part in dump]
+    for msg in merge_wiphy_parts(parts):
+        yield msg
+
 
 class AsyncIW(AsyncNL80211):
 
@@ -217,13 +292,22 @@ class AsyncIW(AsyncNL80211):
         '''
         return await self.get_interfaces_dump()
 
-    async def list_wiphy(self):
+    async def list_wiphy(self, split=False):
         '''
         Get list of all phy devices
+
+        By default the kernel sends a reduced view of a phy: no interface type
+        data, so no HE nor EHT capabilities, no 6 GHz band and no per channel
+        flags. With split=True it sends everything, but spreads each phy over
+        many messages; merge_wiphy_parts() rebuilds them, so both calls yield
+        one message per phy.
         '''
         msg = nl80211cmd()
         msg['cmd'] = NL80211_NAMES['NL80211_CMD_GET_WIPHY']
-        return await self._do_dump(msg)
+        if not split:
+            return await self._do_dump(msg)
+        msg['attrs'].append(['NL80211_ATTR_SPLIT_WIPHY_DUMP', True])
+        return _merged_wiphy(await self._do_dump(msg))
 
     def _get_phy_name(self, attr):
         return 'phy%i' % attr.get_attr('NL80211_ATTR_WIPHY')
@@ -686,8 +770,10 @@ class IW(NL80211):
     def list_dev(self):
         return self._generate_with_cleanup(self.asyncore.list_dev)
 
-    def list_wiphy(self):
-        return self._generate_with_cleanup(self.asyncore.list_wiphy)
+    def list_wiphy(self, split=False):
+        return self._generate_with_cleanup(
+            self.asyncore.list_wiphy, split=split
+        )
 
     def get_interfaces_dict(self):
         return self._run_with_cleanup(self.asyncore.get_interfaces_dict)

@@ -437,7 +437,7 @@ class nl80211cmd(genlmsg):
         ('NL80211_ATTR_STA_CAPABILITY', 'uint16'),
         ('NL80211_ATTR_STA_EXT_CAPABILITY', 'hex'),
         ('NL80211_ATTR_PROTOCOL_FEATURES', 'hex'),
-        ('NL80211_ATTR_SPLIT_WIPHY_DUMP', 'hex'),
+        ('NL80211_ATTR_SPLIT_WIPHY_DUMP', 'flag'),
         ('NL80211_ATTR_DISABLE_VHT', 'hex'),
         ('NL80211_ATTR_VHT_CAPABILITY_MASK', 'array(uint8)'),
         ('NL80211_ATTR_MDID', 'hex'),
@@ -634,6 +634,22 @@ class nl80211cmd(genlmsg):
                 ('NL80211_FREQUENCY_ATTR_4MHZ', 'flag'),
                 ('NL80211_FREQUENCY_ATTR_8MHZ', 'flag'),
                 ('NL80211_FREQUENCY_ATTR_16MHZ', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_NO_320MHZ', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_NO_EHT', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_PSD', 'int8'),
+                ('NL80211_FREQUENCY_ATTR_DFS_CONCURRENT', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_NO_6GHZ_VLP_CLIENT', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_NO_6GHZ_AFC_CLIENT', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_CAN_MONITOR', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_ALLOW_6GHZ_VLP_AP', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_ALLOW_20MHZ_ACTIVITY', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_NO_4MHZ', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_NO_8MHZ', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_NO_16MHZ', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_S1G_NO_PRIMARY', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_NO_UHR', 'flag'),
+                ('NL80211_FREQUENCY_ATTR_CAC_START_TIME', 'uint64'),
+                ('NL80211_FREQUENCY_ATTR_PAD', 'hex'),
             )
 
         class iftype_data(nla):
@@ -653,6 +669,8 @@ class nl80211cmd(genlmsg):
                     ('NL80211_IFTYPE_P2P_DEVICE', 'flag'),
                     ('NL80211_IFTYPE_OCB', 'flag'),
                     ('NL80211_IFTYPE_NAN', 'flag'),
+                    ('NL80211_IFTYPE_NAN_DATA', 'flag'),
+                    ('NL80211_IFTYPE_PD', 'flag'),
                 )
 
             class mcs_nss(nla):
@@ -702,6 +720,13 @@ class nl80211cmd(genlmsg):
                 ('NL80211_BAND_IFTYPE_ATTR_HE_CAP_MCS_SET', 'mcs_nss'),
                 ('NL80211_BAND_IFTYPE_ATTR_HE_CAP_PPE', 'array(uint8)'),
                 ('NL80211_BAND_IFTYPE_ATTR_HE_6GHZ_CAPA', 'he_6ghz_capa'),
+                ('NL80211_BAND_IFTYPE_ATTR_VENDOR_ELEMS', 'array(uint8)'),
+                ('NL80211_BAND_IFTYPE_ATTR_EHT_CAP_MAC', 'array(uint8)'),
+                ('NL80211_BAND_IFTYPE_ATTR_EHT_CAP_PHY', 'array(uint8)'),
+                ('NL80211_BAND_IFTYPE_ATTR_EHT_CAP_MCS_SET', 'array(uint8)'),
+                ('NL80211_BAND_IFTYPE_ATTR_EHT_CAP_PPE', 'array(uint8)'),
+                ('NL80211_BAND_IFTYPE_ATTR_UHR_CAP_MAC', 'array(uint8)'),
+                ('NL80211_BAND_IFTYPE_ATTR_UHR_CAP_PHY', 'array(uint8)'),
             )
 
         class mcs(nla):
@@ -760,6 +785,8 @@ class nl80211cmd(genlmsg):
             ('NL80211_BAND_ATTR_IFTYPE_DATA', '*iftype_data'),
             ('NL80211_BAND_ATTR_EDMG_CHANNELS', 'uint8'),
             ('NL80211_BAND_ATTR_EDMG_BW_CONFIG', 'uint8'),
+            ('NL80211_BAND_ATTR_S1G_MCS_NSS_SET', 'array(uint8)'),
+            ('NL80211_BAND_ATTR_S1G_CAPA', 'array(uint8)'),
         )
 
     class bss(nla):
@@ -1191,6 +1218,16 @@ class nl80211cmd(genlmsg):
             ('NL80211_BSS_CHAN_WIDTH', 'uint32'),
             ('NL80211_BSS_BEACON_TSF', 'uint64'),
             ('NL80211_BSS_PRESP_DATA', 'hex'),
+            ('NL80211_BSS_LAST_SEEN_BOOTTIME', 'uint64'),
+            ('NL80211_BSS_PAD', 'hex'),
+            ('NL80211_BSS_PARENT_TSF', 'uint64'),
+            ('NL80211_BSS_PARENT_BSSID', 'l2addr'),
+            ('NL80211_BSS_CHAIN_SIGNAL', '*int8'),
+            ('NL80211_BSS_FREQUENCY_OFFSET', 'uint32'),
+            ('NL80211_BSS_MLO_LINK_ID', 'uint8'),
+            ('NL80211_BSS_MLD_ADDR', 'l2addr'),
+            ('NL80211_BSS_USE_FOR', 'uint32'),
+            ('NL80211_BSS_CANNOT_USE_REASONS', 'uint64'),
             ('NL80211_BSS_MAX', 'hex'),
         )
 
@@ -1300,6 +1337,9 @@ class nl80211cmd(genlmsg):
                 ('NL80211_RATE_INFO_4_MHZ_WIDTH', 'flag'),
                 ('NL80211_RATE_INFO_8_MHZ_WIDTH', 'flag'),
                 ('NL80211_RATE_INFO_16_MHZ_WIDTH', 'flag'),
+                ('NL80211_RATE_INFO_UHR_MCS', 'uint8'),
+                ('NL80211_RATE_INFO_UHR_ELR', 'flag'),
+                ('NL80211_RATE_INFO_UHR_IM', 'flag'),
             )
 
         class bss_param(nla):
@@ -1469,6 +1509,8 @@ class nl80211cmd(genlmsg):
                     ('NL80211_IFTYPE_P2P_DEVICE', 'flag'),
                     ('NL80211_IFTYPE_OCB', 'flag'),
                     ('NL80211_IFTYPE_NAN', 'flag'),
+                    ('NL80211_IFTYPE_NAN_DATA', 'flag'),
+                    ('NL80211_IFTYPE_PD', 'flag'),
                 )
 
     class supported_commands(nla_base):
