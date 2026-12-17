@@ -48,3 +48,36 @@ async def test_l2(tmp_link_ifname, nsname):
         )
         link = await wiroute.get_link_view(ifname=tmp_link_ifname)
         assert not link.is_l2()
+
+
+async def test_temp_link(tmp_link_ifname, nsname):
+    async with WiRoute(netns=nsname) as wiroute:
+        async with wiroute.temp_link(tmp_link_ifname, kind="dummy") as link:
+            assert link.name == tmp_link_ifname
+            assert await wiroute.interface_exists(ifname=tmp_link_ifname)
+        assert not await wiroute.interface_exists(ifname=tmp_link_ifname)
+
+
+async def test_temp_link_keep_on_error(tmp_link_ifname, nsname):
+    async with WiRoute(netns=nsname) as wiroute:
+        with pytest.raises(RuntimeError):
+            async with wiroute.temp_link(tmp_link_ifname, kind="dummy"):
+                raise RuntimeError()
+        assert await wiroute.interface_exists(ifname=tmp_link_ifname)
+
+
+async def test_temp_link_cleanup_on_error(tmp_link_ifname, nsname):
+    async with WiRoute(netns=nsname) as wiroute:
+        with pytest.raises(RuntimeError):
+            async with wiroute.temp_link(
+                tmp_link_ifname, kind="dummy", keep_on_error=False
+            ):
+                raise RuntimeError()
+        assert not await wiroute.interface_exists(ifname=tmp_link_ifname)
+
+
+async def test_temp_link_deleted_inside(tmp_link_ifname, nsname):
+    async with WiRoute(netns=nsname) as wiroute:
+        async with wiroute.temp_link(tmp_link_ifname, kind="dummy") as link:
+            await wiroute.link("del", link=link)
+        assert not await wiroute.interface_exists(ifname=tmp_link_ifname)

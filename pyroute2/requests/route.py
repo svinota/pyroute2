@@ -13,7 +13,13 @@ from pyroute2.netlink.rtnl.rtmsg import IP6_RT_PRIO_USER, LWTUNNEL_ENCAP_MPLS
 from pyroute2.netlink.rtnl.rtmsg import nh as nh_header
 from pyroute2.netlink.rtnl.rtmsg import rtmsg
 
-from .common import IPRouteFilter, IPTargets, MPLSTarget, NLAKeyTransform
+from .common import (
+    IPRouteFilter,
+    IPTargets,
+    MPLSTarget,
+    NLAKeyTransform,
+    get_ifindex,
+)
 
 encap_types = {'mpls': 1, AF_MPLS: 1, 'seg6': 5, 'bpf': 6, 'seg6local': 7}
 
@@ -27,7 +33,7 @@ class RouteFieldFilter(IPTargets, NLAKeyTransform):
     def index(self, key, context, value):
         if isinstance(value, (list, tuple)):
             value = value[0]
-        return {key: value}
+        return {key: get_ifindex(value)}
 
     def set_oif(self, context, value):
         return self.index('oif', context, value)

@@ -7,6 +7,26 @@ from socket import AF_INET, AF_INET6
 from pyroute2.common import AF_MPLS, dqn2int, get_address_family
 from pyroute2.netlink.rtnl.ifinfmsg import ifinfmsg
 
+IP_TYPES = (
+    ipaddress.IPv4Address,
+    ipaddress.IPv4Interface,
+    ipaddress.IPv4Network,
+    ipaddress.IPv6Address,
+    ipaddress.IPv6Interface,
+    ipaddress.IPv6Network,
+)
+
+
+def get_ifindex(value):
+    """Return the ifindex of a link reference
+
+    Accept either an ``ifinfmsg``, as returned by ``link("dump")``, or a
+    plain ifindex.
+    """
+    if isinstance(value, ifinfmsg):
+        return value['index']
+    return value
+
 
 class MPLSTarget(OrderedDict):
     def __init__(self, prime=None):
@@ -45,6 +65,9 @@ class IPTargets:
     def parse_target(self, key, context, value):
         ret = {key: value}
         set_full_mask = False
+        if isinstance(value, IP_TYPES):
+            value = str(value)
+            ret[key] = value
         if isinstance(value, int):
             return {'family': AF_MPLS, key: MPLSTarget(value)}
         if isinstance(value, (list, tuple)):
@@ -136,9 +159,7 @@ class Index:
     def set_index(self, context, value):
         if isinstance(value, (list, tuple)):
             value = value[0]
-        if isinstance(value, ifinfmsg):
-            value = value['index']
-        return {'index': value}
+        return {'index': get_ifindex(value)}
 
 
 class IPRouteFilter:

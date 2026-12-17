@@ -2186,6 +2186,11 @@ class RTNL_API:
         One can specify mask not as `dst_len`, but as a part of `dst`,
         e.g.: `dst="10.0.0.0/24"`.
 
+        IP addresses can be given either as strings or as `ipaddress`
+        objects, e.g. `dst=ipaddress.IPv4Network("10.0.0.0/24")`, and
+        `oif`/`iif` either as an ifindex or as an `ifinfmsg` returned by
+        `link("dump")`.
+
         Commands:
 
         **add**
@@ -2567,6 +2572,10 @@ class RTNL_API:
                          priority=32006,
                          dst='10.64.75.141',
                          fwmark=10)
+
+        `table` accepts a table name as well as a table id, `src` and
+        `dst` a string or an `ipaddress` object, and `iifname`/`oifname`
+        a name or an `ifinfmsg` returned by `link("dump")`.
         '''
         if command == 'set':
             return []

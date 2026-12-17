@@ -1,6 +1,8 @@
 import socket
 
+from pyroute2.netlink.rt_files import RtTablesFile
 from pyroute2.netlink.rtnl.fibmsg import FR_ACT_NAMES, fibmsg
+from pyroute2.netlink.rtnl.ifinfmsg import ifinfmsg
 
 from .common import Index, IPRouteFilter, IPTargets, NLAKeyTransform
 
@@ -9,6 +11,22 @@ DEFAULT_FRA_PRIORITY = 32000
 
 class RuleFieldFilter(IPTargets, Index, NLAKeyTransform):
     _nla_prefix = fibmsg.prefix
+
+    def set_table(self, context, value):
+        if isinstance(value, str):
+            value = RtTablesFile().get_rt_id(value, 0)
+        return {'table': value}
+
+    def _ifname(self, value):
+        if isinstance(value, ifinfmsg):
+            return value.get_attr('IFLA_IFNAME')
+        return value
+
+    def set_iifname(self, context, value):
+        return {'iifname': self._ifname(value)}
+
+    def set_oifname(self, context, value):
+        return {'oifname': self._ifname(value)}
 
 
 class RuleIPRouteFilter(IPRouteFilter):
