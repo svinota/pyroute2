@@ -59,6 +59,10 @@ from pyroute2.netlink.nfnetlink.nfctsocket import IP_PROTOCOLS
 COUNT = {"count": 0}
 
 
+class NotLoadedError(ValueError):
+    """Access to not loaded data"""
+
+
 def need_ipset_socket(fun):
     """Decorator to create netlink socket if needed.
 
@@ -197,7 +201,7 @@ class BaseWiSet:
     @property
     def content(self) -> dict[str, IPStats]:
         if self._content is None:
-            raise IPSetError(
+            raise NotLoadedError(
                 f"Content of {self.__class__.__name__} is not loaded"
             )
         return self._content
