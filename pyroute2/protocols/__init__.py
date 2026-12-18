@@ -1,5 +1,5 @@
 import struct
-from socket import AF_INET, inet_ntop, inet_pton
+from socket import AF_INET, AF_INET6, inet_ntop, inet_pton
 from typing import (
     Any,
     Callable,
@@ -159,6 +159,11 @@ class msg(dict):
             decode=lambda x: inet_ntop(AF_INET, x),
             encode=lambda x: [inet_pton(AF_INET, x)],
         ),
+        'ip6addr': Policy(
+            format='16s',
+            decode=lambda x: inet_ntop(AF_INET6, x),
+            encode=lambda x: [inet_pton(AF_INET6, x)],
+        ),
         'l2addr': Policy(format='6B', decode=_decode_mac, encode=_encode_mac),
         'l2paddr': Policy(
             format='6B10s',
@@ -262,7 +267,7 @@ class ip6msg(msg):
         ('_flow0', 'uint8'),
         ('_flow1', 'uint8'),
         ('_flow2', 'uint8'),
-        ('plen', 'uin16'),
+        ('plen', 'be16'),
         ('next_header', 'uint8'),
         ('hop_limit', 'uint8'),
         ('src', 'ip6addr'),
