@@ -1,3 +1,8 @@
+import re
+from functools import partial
+
+import pytest
+
 from pyroute2.common import dqn2int, map_namespace, uifname, uuid32
 
 
@@ -76,3 +81,23 @@ def test_map_namespace_normalize_function():
 
     assert by_name == normalized
     assert by_value == normalized_by_value
+
+
+@pytest.mark.parametrize(
+    'normalizer,expected',
+    (
+        (str.lower, {'iff_up': 1}),
+        (partial(re.sub, '^IFF_', 'if_'), {'if_UP': 1}),
+    ),
+    ids=('builtin', 'partial'),
+)
+def test_map_namespace_normalize_callable(normalizer, expected):
+    by_name, by_value = map_namespace('IFF', {'IFF_UP': 1}, normalizer)
+
+    assert by_name == expected
+    assert by_value == {v: k for k, v in expected.items()}
+
+
+def test_map_namespace_normalize_invalid():
+    with pytest.raises(ValueError):
+        map_namespace('IFF', {'IFF_UP': 1}, 'lower')
