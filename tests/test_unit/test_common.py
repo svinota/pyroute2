@@ -1,4 +1,8 @@
-from pyroute2.common import dqn2int, map_namespace, uifname, uuid32
+import errno
+
+import pytest
+
+from pyroute2.common import dqn2int, map_enoent, map_namespace, uifname, uuid32
 
 
 def test_uuid32():
@@ -76,3 +80,21 @@ def test_map_namespace_normalize_function():
 
     assert by_name == normalized
     assert by_value == normalized_by_value
+
+
+def test_map_enoent_return_value():
+    @map_enoent
+    def answer(x, y=0):
+        return x + y
+
+    assert answer(40, y=2) == 42
+
+
+def test_map_enoent_exception():
+    @map_enoent
+    def fail():
+        raise OSError(errno.ENOENT, 'not found')
+
+    with pytest.raises(OSError) as e:
+        fail()
+    assert e.value.errno == errno.EOPNOTSUPP
