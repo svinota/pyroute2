@@ -29,6 +29,7 @@ PLATFORMS = (
     's390x',
     'aarch64',
     'loongarch64',
+    'riscv64',
 )
 TUNSETIFF: Optional[int] = None
 if config.machine in PLATFORMS:
