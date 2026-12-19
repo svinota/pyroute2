@@ -418,7 +418,7 @@ def map_exception(
     def wrapper(f: F) -> F:
         def decorated(*argv: Any, **kwarg: Any) -> Any:
             try:
-                f(*argv, **kwarg)
+                return f(*argv, **kwarg)
             except Exception as e:
                 if match(e):
                     raise subst(e)
