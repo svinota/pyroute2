@@ -9,7 +9,6 @@ import socket
 import struct
 import threading
 import time
-import types
 from functools import partial
 from typing import Any, Callable, Literal, Optional, TypeVar, Union
 
@@ -123,7 +122,7 @@ def map_namespace(
         transform = _no_change
     elif normalize is True:
         transform = partial(_default_normalize, prefix=prefix)
-    elif isinstance(normalize, types.FunctionType):
+    elif callable(normalize):
         transform = normalize
     else:
         raise ValueError("Invalid value for `normalize` parameter")
