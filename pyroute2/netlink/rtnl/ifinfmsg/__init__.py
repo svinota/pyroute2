@@ -977,8 +977,8 @@ class ifinfbase(object):
             nla_map = (
                 ('IFLA_IP6GRE_UNSPEC', 'none'),
                 ('IFLA_IP6GRE_LINK', 'uint32'),
-                ('IFLA_IP6GRE_IFLAGS', 'uint16'),
-                ('IFLA_IP6GRE_OFLAGS', 'uint16'),
+                ('IFLA_IP6GRE_IFLAGS', 'gre_flags'),
+                ('IFLA_IP6GRE_OFLAGS', 'gre_flags'),
                 ('IFLA_IP6GRE_IKEY', 'be32'),
                 ('IFLA_IP6GRE_OKEY', 'be32'),
                 ('IFLA_IP6GRE_LOCAL', 'ip6addr'),
@@ -994,6 +994,24 @@ class ifinfbase(object):
                 ('IFLA_IP6GRE_ENCAP_SPORT', 'be16'),
                 ('IFLA_IP6GRE_ENCAP_DPORT', 'be16'),
             )
+
+            class gre_flags(nla):
+                fields = [('value', '>H')]
+                sql_type = 'INTEGER'
+
+                def encode(self):
+                    #
+                    # for details see:
+                    url = 'https://github.com/svinota/pyroute2/issues/1521'
+
+                    v = self.value
+                    for flag in GRE_VALUES:
+                        v &= ~flag
+                    if v != 0:
+                        log.warning(
+                            'possibly incorrect GRE flags, ' f'see {url}'
+                        )
+                    nla.encode(self)
 
         class macvlan_data(macvx_data):
             pass
