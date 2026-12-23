@@ -208,8 +208,8 @@ def get_tca_keys(kwarg, name):
 
     res = 0
     keys = kwarg[name]
-    if name == 'hash':
-        keys = keys.split(',')
+    if isinstance(keys, str):
+        keys = [key.strip() for key in keys.split(',')]
 
     for key, value in tc_flow_keys.items():
         if key in keys:
