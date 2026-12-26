@@ -21,3 +21,22 @@ async def test_netns_timeout(monkeypatch):
     with pytest.raises(TimeoutError):
         await ipr.setup_endpoint()
     assert time.time() - ts_start < 2
+
+
+@pytest.mark.asyncio
+async def test_close_on_setsockopt_error(monkeypatch):
+    sockets = []
+    create_socket = netns.create_socket
+
+    def create_and_track(*argv, **kwarg):
+        sockets.append(create_socket(*argv, **kwarg))
+        return sockets[-1]
+
+    monkeypatch.setattr(netns, 'create_socket', create_and_track)
+
+    # setsockopt() expects an integer
+    ipr = AsyncIPRoute(sndbuf='invalid')
+    with pytest.raises(TypeError):
+        await ipr.setup_endpoint()
+    assert len(sockets) == 1
+    assert sockets[0].fileno() == -1

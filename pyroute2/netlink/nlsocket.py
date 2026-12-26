@@ -315,14 +315,19 @@ class AsyncNetlinkSocket(AsyncCoreSocket):
             flags=self.spec['flags'],
             libc=self.libc,
         )
-        sock.setsockopt(SOL_SOCKET, SO_SNDBUF, self.status['sndbuf'])
-        sock.setsockopt(SOL_SOCKET, SO_RCVBUF, self.status['rcvbuf'])
-        if self.status['ext_ack']:
-            sock.setsockopt(SOL_NETLINK, NETLINK_EXT_ACK, 1)
-        if self.status['all_ns']:
-            sock.setsockopt(SOL_NETLINK, NETLINK_LISTEN_ALL_NSID, 1)
-        if self.status['strict_check']:
-            sock.setsockopt(SOL_NETLINK, NETLINK_GET_STRICT_CHK, 1)
+        try:
+            sock.setsockopt(SOL_SOCKET, SO_SNDBUF, self.status['sndbuf'])
+            sock.setsockopt(SOL_SOCKET, SO_RCVBUF, self.status['rcvbuf'])
+            if self.status['ext_ack']:
+                sock.setsockopt(SOL_NETLINK, NETLINK_EXT_ACK, 1)
+            if self.status['all_ns']:
+                sock.setsockopt(SOL_NETLINK, NETLINK_LISTEN_ALL_NSID, 1)
+            if self.status['strict_check']:
+                sock.setsockopt(SOL_NETLINK, NETLINK_GET_STRICT_CHK, 1)
+        except Exception:
+            # the caller never gets the socket, so nobody else can close it
+            sock.close()
+            raise
         return sock
 
     @property
