@@ -1,41 +1,28 @@
-import logging
-
 from pyroute2.netlink import nla
 from pyroute2.netlink.rtnl import RTM_DELQDISC, RTM_NEWQDISC, TC_H_ROOT
 from pyroute2.netlink.rtnl.tcmsg.common import get_time, stats2
 
-log = logging.getLogger(__name__)
 parent = TC_H_ROOT
 
 
 def get_parameters(kwarg):
-    #
-    # ACHTUNG: experimental code
-    #
-    # Parameters naming scheme WILL be changed in next releases
-    #
+    """Accept full netlink attribute names and fq_codel_ or fqc_ keywords."""
     ret = {'attrs': []}
     transform = {
-        'fqc_limit': lambda x: x,
-        'fqc_flows': lambda x: x,
-        'fqc_quantum': lambda x: x,
-        'fqc_ecn': lambda x: x,
-        'fqc_target': get_time,
-        'fqc_ce_threshold': get_time,
-        'fqc_interval': get_time,
+        'limit': lambda x: x,
+        'flows': lambda x: x,
+        'quantum': lambda x: x,
+        'ecn': lambda x: x,
+        'target': get_time,
+        'ce_threshold': get_time,
+        'interval': get_time,
     }
-    for key in transform:
-        if key in kwarg:
-            log.warning(
-                'fq_codel parameters naming will be changed '
-                'in next releases (%s)' % key
-            )
-            ret['attrs'].append(
-                [
-                    'TCA_FQ_CODEL_%s' % key[4:].upper(),
-                    transform[key](kwarg[key]),
-                ]
-            )
+    for name, convert in transform.items():
+        attr = f'TCA_FQ_CODEL_{name.upper()}'
+        for key in (attr, f'fq_codel_{name}', f'fqc_{name}'):
+            if key in kwarg:
+                ret['attrs'].append([attr, convert(kwarg[key])])
+                break
     return ret
 
 
