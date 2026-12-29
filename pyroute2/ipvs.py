@@ -126,30 +126,11 @@ class NLAFilter(RequestProcessor):
             else ""
         )
 
-        # af / addr_family
-        if "af" not in obj and f"{prefix}AF" in obj:
-            obj["af"] = obj[f"{prefix}AF"]
-        if "addr_family" not in obj and f"{prefix}ADDR_FAMILY" in obj:
-            obj["addr_family"] = obj[f"{prefix}ADDR_FAMILY"]
-
-        # protocol
-        if "protocol" not in obj and f"{prefix}PROTOCOL" in obj:
-            obj["protocol"] = obj[f"{prefix}PROTOCOL"]
-        # port
-        if "port" not in obj and f"{prefix}PORT" in obj:
-            obj["port"] = obj[f"{prefix}PORT"]
-        # addr
-        if "addr" not in obj and f"{prefix}ADDR" in obj:
-            obj["addr"] = obj[f"{prefix}ADDR"]
-        # fwmark
-        if "fwmark" not in obj and f"{prefix}FWMARK" in obj:
-            obj["fwmark"] = obj[f"{prefix}FWMARK"]
-        # sched_name
-        if "sched_name" in obj:
-            obj["sched_name"] = obj[f"{prefix}SCHED_NAME"]
-        # weight
-        if "weight" in obj:
-            obj["weight"] = obj[f"{prefix}WEIGHT"]
+        # move the NLA values to the short names, overriding the defaults;
+        # otherwise both are sent and the NLA ones win over later changes
+        for key in tuple(obj):
+            if prefix and key.startswith(prefix):
+                obj[key[len(prefix) :].lower()] = obj.pop(key)
 
         return obj
 
