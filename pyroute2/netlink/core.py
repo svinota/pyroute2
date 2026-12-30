@@ -825,8 +825,31 @@ class SyncAPI:
 
     def close(self, code=errno.ECONNRESET):
         '''Correctly close the socket and free all the resources.'''
+        loop = getattr(self.asyncore.local, 'event_loop', None)
+        connection_lost = getattr(self.asyncore.local, 'connection_lost', None)
+        drain_transport = (
+            loop is not None
+            and loop is self.asyncore.use_event_loop
+            and getattr(self.asyncore.local, 'transport', None) is not None
+            and connection_lost is not None
+        )
         self.asyncore.status['closed'] = True
         self.asyncore.close(code)
+        if (
+            drain_transport
+            and not connection_lost.done()
+            and not loop.is_running()
+            and not loop.is_closed()
+        ):
+            # Async close schedules transport cleanup, but only shuts down
+            # internally owned loops. Run one bounded turn (including other
+            # ready callbacks) on a caller-owned idle loop, without closing
+            # it or trying to nest it inside another running event loop.
+            try:
+                asyncio.get_running_loop()
+            except RuntimeError:
+                loop.stop()
+                loop.run_forever()
 
 
 class CoreSocket(SyncAPI):
