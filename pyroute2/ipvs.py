@@ -203,7 +203,7 @@ class AsyncIPVS(ipvs.AsyncIPVSSocket):
         command_map = {
             "add": (ipvs.IPVS_CMD_NEW_SERVICE, "create"),
             "set": (ipvs.IPVS_CMD_SET_SERVICE, "change"),
-            "update": (ipvs.IPVS_CMD_DEL_SERVICE, "change"),
+            "update": (ipvs.IPVS_CMD_SET_SERVICE, "change"),
             "del": (ipvs.IPVS_CMD_DEL_SERVICE, "req"),
             "get": (ipvs.IPVS_CMD_GET_SERVICE, "get"),
             "dump": (ipvs.IPVS_CMD_GET_SERVICE, "dump"),
@@ -222,7 +222,7 @@ class AsyncIPVS(ipvs.AsyncIPVSSocket):
         command_map = {
             "add": (ipvs.IPVS_CMD_NEW_DEST, "create"),
             "set": (ipvs.IPVS_CMD_SET_DEST, "change"),
-            "update": (ipvs.IPVS_CMD_DEL_DEST, "change"),
+            "update": (ipvs.IPVS_CMD_SET_DEST, "change"),
             "del": (ipvs.IPVS_CMD_DEL_DEST, "req"),
             "get": (ipvs.IPVS_CMD_GET_DEST, "get"),
             "dump": (ipvs.IPVS_CMD_GET_DEST, "dump"),
